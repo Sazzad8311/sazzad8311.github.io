@@ -37,6 +37,7 @@
       if(!datestring(x.checked)||!datestring(x.added)||x.checked<x.added||x.checked>data.lastSearch) fail('review dates');
       if(!countries.includes(x.country)||!types.includes(x.fundingType)||!sources.includes(x.sourceType)||!audiences.includes(x.international)) fail('category');
       if(typeof x.amount!=='string'||typeof x.untilFilled!=='boolean') fail('funding or deadline');
+      if(x.researchAssistantship!==undefined&&typeof x.researchAssistantship!=='boolean') fail('research assistantship');
       for(const k of ['tags','fields','degrees']) if(!Array.isArray(x[k])||!x[k].length||x[k].some(v=>typeof v!=='string'||!v.trim())) fail(k);
       if(x.fields.some(f=>!groups.includes(f))) fail('field');
       if(x.degrees.some(d=>!['PhD','MS','MA','MSc','MASc','MPhil','MRes','MEng','Master’s','MFA','MMath','MEd'].includes(d))) fail('degree');
@@ -59,8 +60,13 @@
     const next=events[0];
     const diff=next?(Date.parse(next.date)-Date.parse(today))/day:Infinity;
     const dateTags=[...(diff<=14?['Next 14 days']:[]),...(diff<=30?['Next 30 days']:[]),...(x.untilFilled?['Until filled']:[])];
-    const options={country:[x.country],degree:level,field:x.fields,funding:[x.fundingType,...(x.amount?['Amount listed']:[])],audience:[x.international],source,period:dateTags};
+    // An assistantship can be fully funded or conditional. Keep both attributes.
+    const funding=new Set([x.fundingType]);
+    if(x.amount) funding.add('Amount listed');
+    if(x.researchAssistantship){funding.add('GRA');funding.add('Assistantship')}
+    const options={country:[x.country],degree:level,field:x.fields,funding:[...funding],audience:[x.international],source,period:dateTags};
     let haystack=clean([x.title,x.lab,x.university,x.city,x.professor,x.description,x.start,x.country,x.country==='USA'?'united states america US':'',...x.tags,...x.fields,...x.degrees,...level,...source,x.fundingType].join(' '));
+    if(x.researchAssistantship) haystack+=' graduate research assistantship';
     for(const [pattern,alias] of [
       [/machine learning|artificial intelligence|language models/,'ai ml machine learning artificial intelligence'],
       [/ecolog|biodiversity|marine biology/,'ecology biology'],
@@ -80,7 +86,10 @@
   }
   function matches(x,f,skip) {
     for(const k of Object.keys(titles)) if(k!==skip&&f[k]?.length&&!f[k].some(v=>x.options[k].includes(v)))return false;
-    return clean(f.q||'').split(' ').filter(Boolean).every(t=>t.length<=2?x.haystack.split(' ').includes(t):x.haystack.includes(t));
+    return clean(f.q||'').split(' ').filter(Boolean).every(t=>{
+      if(t==='gra'||t==='ra')return x.researchAssistantship===true;
+      return t.length<=2?x.haystack.split(' ').includes(t):x.haystack.includes(t);
+    });
   }
   function search(rows,f) {
     const time=(x,y)=>x.sortDate.localeCompare(y.sortDate);

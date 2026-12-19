@@ -60,8 +60,8 @@ const fmt=(s,opts={year:'numeric',month:'short',day:'numeric'})=>new Intl.DateTi
 const pr='PhD';
 const levels=[pr,'Master’s'];
 const statuses=['Saved','Preparing','Contacted','Applied','Interview','Offer','Closed'];
-const choices={country:D.countries,degree:levels,field:D.groups,funding:['Amount listed',...D.types],audience:D.audiences,source:D.sources,period:['Next 14 days','Next 30 days','Until filled']};
-const categoryNames={'USA':'United States','Unspecified':'Ask the lab','Funded':'Other funding','Amount listed':'Stipend listed'};
+const choices={country:D.countries,degree:levels,field:D.groups,funding:['Amount listed','GRA',...D.types],audience:D.audiences,source:D.sources,period:['Next 14 days','Next 30 days','Until filled']};
+const categoryNames={'USA':'United States','Unspecified':'Ask the lab','Funded':'Other funding','GRA':'Research assistantship'};
 const facets=Object.keys(choices);
 const modal=$('#modal'),drawer=$('#filter-drawer');
 let data,rows=[],filters={},route='explore',entry=null,ready=false,toastTimer,searchTimer,restoreFocus=null;
@@ -139,7 +139,10 @@ function refreshFacets(hits) {
   });
   const chip=(k,v)=>'<button type="button" class="chip" data-remove="'+k+'" data-value="'+esc(v)+'" aria-label="Remove '+esc(v)+'">'+esc(categoryNames[v]||v)+icon('x',15)+'</button>';
   $('#applied').innerHTML=(filters.q?chip('q',filters.q):'')+facets.map(k=>filters[k].map(v=>chip(k,v)).join('')).join('')+(count||filters.q?'<button class="link-btn share-search" data-action="share-search">'+icon('link',16)+' Copy search</button>':'');
-  $$('#quick button').forEach(b=>b.setAttribute('aria-pressed',String(D.clean(b.textContent)===D.clean(filters.q))));
+  $$('#quick button').forEach(b=>{
+    const {facet,value,suggest}=b.dataset;
+    b.setAttribute('aria-pressed',String(facet?filters[facet].includes(value):D.clean(suggest)===D.clean(filters.q)));
+  });
 }
 function badges(x) {
   return '<div class="badges"><span class="badge degree">'+x.options.degree.map(esc).join(' / ')+'</span><span class="badge money '+(x.fundingType==='Conditional'?'conditional':'')+'">'+esc(x.amount||x.fundingType)+'</span>'+x.tags.slice(0,2).map(v=>'<span class="badge topic">'+esc(v)+'</span>').join('')+'</div>';
@@ -151,7 +154,8 @@ function saveBtn(x,long=false) {
 function dateLabel(x) {
   if(!x.active)return x.expired?'Deadline passed':'Check availability';
   if(!x.next)return x.untilFilled?'Until filled':'No date listed';
-  const label=x.next.kind==='priority'?x.next.label:x.next.label==='International'?'International':x.next.label==='Submit before'?'Before':'Apply by';
+  const group=x.next.label.match(/^(International|Domestic|Canadian residents)\b/i);
+  const label=x.next.kind==='priority'?x.next.label:group?group[0]:x.next.label==='Submit before'?'Before':'Apply by';
   return esc(label)+' '+fmt(x.next.date);
 }
 function school(x) {
@@ -249,13 +253,14 @@ function openDetails(id,push=true) {
     '<h3>Funding'+(x.amount?' · '+esc(x.amount):'')+'</h3><p>'+esc(x.funding)+'</p><h3>Who can apply</h3><p>'+esc(x.eligibility)+' '+esc(x.international==='Unspecified'?'The call does not confirm international eligibility.':x.international==='International welcome'?'International applicants may apply.':'')+'</p>'+
     '<h3>How to apply</h3><p>'+esc(x.apply)+'</p><div class="dates">'+(dated?'<ul>'+dated+'</ul>':'')+(x.untilFilled?'<p>Applications are reviewed until the position is filled. Apply early.</p>':!dated?'<p>No closing date is listed. Confirm the program deadline with the university.</p>':'')+
     (x.events.length&&x.active?'<button class="link-btn" data-action="ical">'+icon('calendar',16)+' Add to calendar</button>':'')+'</div>'+
-    '<div class="sources"><span>'+esc(x.sourceType)+' source · Checked '+fmt(x.checked)+'</span>'+x.extra.map(a=>sourceLink(a.url,a.label)).join('')+'</div><div class="detail-actions">'+sourceLink(x.source,'View original listing','primary')+saveBtn(x,true)+'<button class="control copy-btn" data-action="share">'+icon('link',18)+' Copy link</button></div>');
+    '<div class="sources"><span>'+esc(x.sourceType)+' source · Checked '+fmt(x.checked)+'</span>'+x.extra.map(a=>sourceLink(a.url,a.label)).join('')+'</div><div class="detail-actions">'+sourceLink(x.source,x.sourceType==='LinkedIn'?'View LinkedIn post':'View original listing','primary')+saveBtn(x,true)+'<button class="control copy-btn" data-action="share">'+icon('link',18)+' Copy link</button></div>');
 }
 function about() {
   closeMenu();
   showModal('<h2 id="modal-title">How LabScout works</h2><p>LabScout collects research opportunities from professors recruiting graduate students in the USA, Canada and Australia. It is independent of the universities listed.</p>'+
   '<h3>Where listings come from</h3><p>Daily searches cover public LinkedIn posts, university pages and faculty or lab websites. Posts behind a sign-in screen may be missed. We look for a named supervisor, a research degree and a stated source of funding. Each listing links to the original call.</p>'+
   '<h3>Reading the funding terms</h3><p>“Fully funded” means the call uses that description or explicitly includes both a stipend and tuition coverage. A stipend alone may leave fees to pay. Conditional support depends on a further decision. Ask for the terms in your offer letter.</p>'+
+  '<p>The GRA filter finds graduate research assistantships. Some labs offer a choice of research or teaching appointments. Check each listing for the funding terms and ask which appointment you would receive.</p>'+
   '<h3>Finding an opening</h3><p>Select several options within a filter to include any of them. Different filters work together. “Master’s” includes thesis degrees such as MSc, MASc and MPhil. The eligibility filter reflects what the announcement states.</p>'+
   '<h3>Dates and applications</h3><p>“Newest first” uses the date added to LabScout. Priority dates are for early review or funding. After a final cutoff, a call leaves Explore. Listings also leave Explore after 45 days without a source check. Labs may fill places earlier.</p>'+
   '<p>Open the original listing to confirm requirements before applying. LabScout never collects application documents. Saved positions and their statuses stay in this browser. Calendar exports are snapshots.</p>'+
@@ -350,6 +355,11 @@ document.addEventListener('click',e=>{
     else filters[p.remove]=filters[p.remove].filter(a=>a!==p.value);
     changed();return;
   }
+  if(p.facet){
+    const selected=filters[p.facet];
+    filters[p.facet]=selected.includes(p.value)?selected.filter(v=>v!==p.value):[p.value];
+    changed();return;
+  }
   if(p.suggest){
     $('#query').value=filters.q===p.suggest?'':p.suggest;changed();return;
   }
@@ -403,7 +413,10 @@ function populate(incoming) {
   $('#updated').title='Last directory search: '+fmt(last);
   $('#updated').classList.toggle('past',Date.parse(today)-Date.parse(last)>D.day*2);
   $('#footer-status').textContent='Last search '+fmt(last)+' · Check deadlines with each university.';
-  $('#quick').innerHTML='<span>Try</span>'+['Machine learning','Robotics','Ecology','Public health'].filter(q=>rows.some(x=>x.active&&D.matches(x,{q}))).map(q=>'<button type="button" data-suggest="'+q+'">'+q+'</button>').join('');
+  const quickFilters=[['source','LinkedIn','LinkedIn posts'],['funding','GRA','GRA · Graduate research assistantships']];
+  $('#quick').innerHTML='<span>Try</span>'+quickFilters.filter(([k,v])=>rows.some(x=>x.active&&x.options[k].includes(v)))
+    .map(([k,v,title])=>'<button type="button" data-facet="'+k+'" data-value="'+v+'" title="'+title+'" aria-label="'+title+'">'+v+'</button>').join('')+
+    ['Machine learning','Ecology'].filter(q=>rows.some(x=>x.active&&D.matches(x,{q}))).map(q=>'<button type="button" data-suggest="'+q+'">'+q+'</button>').join('');
   getParams();makeFacets();syncFilterPanel();ready=true;renderRoute();
 }
 async function fetchData(href) {
