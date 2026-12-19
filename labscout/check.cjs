@@ -1,0 +1,43 @@
+// Run with Node.js from the directory containing opportunities.json.
+'use strict';
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
+const D = require('./directory.js');
+const data = D.validate(JSON.parse(readFileSync(join(__dirname, 'opportunities.json'), 'utf8')));
+assert(data.openings.length>0,'A search outage must not empty the directory');
+const seen = new Set();
+const now = new Date(data.lastSearch+'T09:00:00Z');
+const rows = data.openings.map(x=>D.enrich(x,now));
+for(const row of rows){
+  const key=D.clean([row.university,row.professor,row.title].join(' '));
+  assert(!seen.has(key),'Duplicate announcement for '+row.id);
+  seen.add(key);
+  assert(!row.amount||/[0-9]/.test(row.amount),'Check the stipend for '+row.id);
+  assert(row.degrees.every(d=>row.options.degree.includes(d==='PhD'?'PhD':'Master’s')));
+  if(row.active) {
+    assert(D.matches(row,{q:row.professor}));
+    assert(D.matches(row,{field:row.fields}));
+    assert(!D.matches(row,{country:D.countries.filter(c=>c!==row.country)}));
+  }
+}
+const visible=rows.filter(x=>x.active);
+assert.equal(D.search(rows,{}).length,visible.length);
+assert.deepEqual(D.search(rows,{q:'  '}),visible);
+assert.deepEqual(D.search(rows,{country:D.countries}),visible);
+const ordered=D.search(rows,{sort:'deadline'}).map(x=>x.sortDate);
+assert.deepEqual(ordered,[...ordered].sort());
+const example={...data.openings[0],title:'Robotics study',university:'Université X',city:'Montréal, QC',country:'Canada',degrees:['MSc'],added:'2026-12-01',checked:'2026-12-19',expires:null,timezone:'America/Toronto',dates:[{date:'2026-12-20',kind:'priority',label:'Funding'},{date:'2027-01-01',kind:'due',label:'Application'}]};
+const at=ts=>D.enrich(example,new Date(ts));
+assert(at('2026-12-21T14:00Z').active);
+assert.equal(at('2026-12-21T14:00Z').next.date,'2027-01-01');
+assert.equal(at('2027-01-02T04:59Z').expired,false);
+assert.equal(at('2027-01-02T05:01Z').expired,true);
+assert.equal(D.enrich({...example,dates:[]},new Date('2027-02-04T15:00Z')).active,false);
+assert(D.matches(at('2026-12-21T14:00Z'),{q:'montreal masters Robotics'}));
+assert(!D.matches(at('2026-12-21T14:00Z'),{degree:['PhD']}));
+assert.throws(()=>D.validate({...data,openings:[example,example]}));
+assert.throws(()=>D.validate({...data,openings:[{...example,source:'javascript:void(0)'}]}));
+assert.throws(()=>D.validate({...data,openings:[{...example,checked:'2026-02-30'}]}));
+console.log('Directory checks passed.',data.lastSearch,visible.length,'active listings,',new Set(visible.map(x=>x.university)).size,'universities.');
+console.table(D.countries.map(country=>({country,listings:D.search(rows,{country:[country]}).length})));
