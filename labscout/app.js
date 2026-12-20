@@ -60,9 +60,15 @@ const fmt=(s,opts={year:'numeric',month:'short',day:'numeric'})=>new Intl.DateTi
 const pr='PhD';
 const levels=[pr,'Master’s'];
 const statuses=['Saved','Preparing','Contacted','Applied','Interview','Offer','Closed'];
-const choices={country:D.countries,degree:levels,field:D.groups,funding:['Amount listed','GRA',...D.types],audience:D.audiences,source:D.sources,period:['Next 14 days','Next 30 days','Until filled']};
+const opportunityChoices={country:D.countries,degree:levels,field:D.groups,funding:['Amount listed','GRA',...D.types],audience:D.audiences,source:D.sources,period:['Next 14 days','Next 30 days','Until filled']};
 const categoryNames={'USA':'United States','Unspecified':'Ask the lab','Funded':'Other funding','GRA':'Research assistantship'};
-const facets=Object.keys(choices);
+const professorChoices={country:D.countries,degree:levels,method:D.methods,field:D.groups,history:['Past calls'],source:D.sources};
+let choices=opportunityChoices,facets=Object.keys(choices);
+let positions=[],people=[],allRecords=new Map();
+const isPeople=()=>route==='professors';
+const isDirectory=()=>route==='explore'||isPeople();
+const noun=n=>isPeople()?(n===1?'professor':'professors'):(n===1?'opportunity':'opportunities');
+const heroDefault=[$('#hero-title').innerHTML,$('.hero p').textContent];
 const modal=$('#modal'),drawer=$('#filter-drawer');
 let data,rows=[],filters={},route='explore',entry=null,ready=false,toastTimer,searchTimer,restoreFocus=null;
 let saved=readLocal('saved',{}), view=readLocal('view','list')==='grid'?'grid':'list',limit=10,month='',onlySaved=false;
@@ -76,28 +82,37 @@ function toast(message) {
 function getParams() {
   const p=new URLSearchParams(location.search);
   const page=p.get('page');
-  route=['deadlines','saved'].includes(page)?page:'explore';
-  filters={q:(p.get('q')||'').slice(0,140),sort:['university','deadline'].includes(p.get('sort'))?p.get('sort'):'recent'};
+  const previous=route;
+  route=['deadlines','saved','professors'].includes(page)?page:'explore';
+  if(previous!==route)limit=10;
+  rows=isPeople()?people:positions;
+  choices=isPeople()?professorChoices:opportunityChoices;
+  facets=Object.keys(choices);
+  const secondary=isPeople()?'professor':'deadline';
+  $('.sort .sr').textContent=isPeople()?'Sort professors':'Sort opportunities';
+  $('#sort').options[1].value=secondary;
+  $('#sort').options[1].textContent=isPeople()?'Professor A–Z':'Deadline soonest';
+  filters={q:(p.get('q')||'').slice(0,140),sort:['university',secondary].includes(p.get('sort'))?p.get('sort'):'recent'};
   facets.forEach(k=>filters[k]=[...new Set(p.getAll(k).filter(t=>choices[k].includes(t)))]);
-  entry=p.get('opening');
+  entry=p.get('profile')||p.get('opening');
   $('#query').value=filters.q;
   $('#sort').value=filters.sort;
 }
 function directoryURL(current=route,id=null) {
   const url=new URL(location.pathname,location.href);
   if(current!=='explore')url.searchParams.set('page',current);
-  else {
+  if(current===route&&isDirectory()) {
     if(filters.q)url.searchParams.set('q',filters.q);
     if(filters.sort!=='recent')url.searchParams.set('sort',filters.sort);
     for (const k of facets) for (const v of filters[k]) url.searchParams.append(k,v);
   }
-  if(id)url.searchParams.set('opening',id);
+  if(id)url.searchParams.set(allRecords.get(id)?.isProfile?'profile':'opening',id);
   return url;
 }
 function navigate(page,clear=false) {
   closeMenu();
   if(modal.open) closeModal();
-  if(page==='explore'&&clear) resetFilters(false);
+  if(clear&&isDirectory()) resetFilters(false);
   month='';onlySaved=false;
   const next=directoryURL(page);
   if(next.href!==location.href)history.pushState({},'',next);
@@ -124,7 +139,7 @@ function refreshFacets(hits) {
   const count=filterCount();
   $('#filter-text').textContent='Filters'+(count?' ('+count+')':'');
   $('#reset').disabled=!count&&!filters.q;
-  $('#apply').textContent='Show '+hits.length+' '+(hits.length===1?'opportunity':'opportunities');
+  $('#apply').textContent='Show '+hits.length+' '+noun(hits.length);
   const counts={};
   for(const k of facets) {
     counts[k]={};
@@ -139,19 +154,26 @@ function refreshFacets(hits) {
   });
   const chip=(k,v)=>'<button type="button" class="chip" data-remove="'+k+'" data-value="'+esc(v)+'" aria-label="Remove '+esc(v)+'">'+esc(categoryNames[v]||v)+icon('x',15)+'</button>';
   $('#applied').innerHTML=(filters.q?chip('q',filters.q):'')+facets.map(k=>filters[k].map(v=>chip(k,v)).join('')).join('')+(count||filters.q?'<button class="link-btn share-search" data-action="share-search">'+icon('link',16)+' Copy search</button>':'');
-  $$('#quick button').forEach(b=>{
+  $$('#quick button:not([data-route])').forEach(b=>{
     const {facet,value,suggest}=b.dataset;
     b.setAttribute('aria-pressed',String(facet?filters[facet].includes(value):D.clean(suggest)===D.clean(filters.q)));
   });
 }
 function badges(x) {
+  if(x.isProfile) {
+    const color=x.method==='Email welcome'?'money':x.method==='Program first'?'degree':'money conditional';
+    return '<div class="badges"><span class="badge '+color+'">'+esc(x.method)+'</span><span class="badge degree">'+x.degrees.map(esc).join(' / ')+'</span>'+
+      x.tags.slice(0,2).map(t=>'<span class="badge topic">'+esc(t)+'</span>').join('')+'</div>';
+  }
   return '<div class="badges"><span class="badge degree">'+x.options.degree.map(esc).join(' / ')+'</span><span class="badge money '+(x.fundingType==='Conditional'?'conditional':'')+'">'+esc(x.amount||x.fundingType)+'</span>'+x.tags.slice(0,2).map(v=>'<span class="badge topic">'+esc(v)+'</span>').join('')+'</div>';
 }
 function saveBtn(x,long=false) {
   const set=!!saved[x.id];
-  return '<button type="button" class="save-btn '+(long?'control':'icon-btn')+'" data-save="'+esc(x.id)+'" aria-pressed="'+set+'" aria-label="'+(set?'Remove from saved':'Save')+' '+esc(x.title)+'" title="'+(set?'Remove from saved':'Save opportunity')+'">'+icon('bookmark',21)+(long?(set?'Saved':'Save'):'')+'</button>';
+  return '<button type="button" class="save-btn '+(long?'control':'icon-btn')+'" data-save="'+esc(x.id)+'" aria-pressed="'+set+'" aria-label="'+(set?'Remove from saved':'Save')+' '+esc(x.title)+'" title="'+(set?'Remove from saved':x.isProfile?'Save professor':'Save opportunity')+'">'+icon('bookmark',21)+(long?(set?'Saved':'Save'):'')+'</button>';
 }
 function dateLabel(x) {
+  if(x.isProfile)return esc(x.method);
+  if(x.closed)return 'Closed';
   if(!x.active)return x.expired?'Deadline passed':'Check availability';
   if(!x.next)return x.untilFilled?'Until filled':'No date listed';
   const group=x.next.label.match(/^(International|Domestic|Canadian residents)\b/i);
@@ -164,16 +186,23 @@ function school(x) {
 function titleLink(x) {
   return '<a data-open="'+x.id+'" href="'+esc(directoryURL(route,x.id).href)+'">'+esc(x.title)+'</a>';
 }
+function profileCard(x) {
+  const info=x.current.length?'Also recruiting':x.options.history.length&&x.method!=='Past recruitment'?'Past call on file':'';
+  return '<article class="card profile-card">'+monogram(x.university)+'<div class="card-intro"><h3>'+titleLink(x)+'</h3>'+school(x)+'</div>'+saveBtn(x)+
+    '<div class="meta"><span>'+icon('book',16)+esc(x.lab)+'</span></div><div class="card-end">'+badges(x)+
+    (info?'<span class="deadline">'+icon('info',15)+esc(info)+'</span>':'')+'</div></article>';
+}
 function card(x) {
+  if(x.isProfile)return profileCard(x);
   return '<article class="card">'+monogram(x.university)+'<div class="card-intro"><h3>'+titleLink(x)+'</h3>'+school(x)+'</div>'+saveBtn(x)+
     '<div class="meta"><span>'+icon('user',16)+esc(x.professor)+'</span>'+(x.start.startsWith('Confirm')?'':'<span>'+icon('calendar',16)+esc(x.start)+'</span>')+'</div><div class="card-end">'+badges(x)+'<span class="deadline">'+icon('clock',16)+dateLabel(x)+'</span></div></article>';
 }
 function render() {
   const hits=D.search(rows,filters);
   refreshFacets(hits);
-  $('#total').textContent=hits.length+(hits.length===1?' opportunity':' opportunities');
+  $('#total').textContent=hits.length+' '+noun(hits.length);
   $('#cards').className='cards '+view;
-  $('#cards').innerHTML=hits.length? hits.slice(0,limit).map(card).join(''):empty('No matching opportunities','Try a broader topic or remove a filter to include more labs.','reset','Clear search and filters','search');
+  $('#cards').innerHTML=hits.length? hits.slice(0,limit).map(card).join(''):empty(isPeople()?'No matching professors':'No matching opportunities','Try a broader topic or remove a filter to include more labs.','reset','Clear search and filters','search');
   $('#cards').setAttribute('aria-busy','false');
   $$('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(view===b.dataset.view)));
   $('#pagination').innerHTML=hits.length>limit?'<button type="button" class="control" data-action="more">Show '+Math.min(10,hits.length-limit)+' more '+icon('down',16)+'</button><span>'+limit+' of '+hits.length+' shown</span>':'';
@@ -186,28 +215,36 @@ function renderRoute() {
   if(!ready)return;
   updateSaveNumber();
   $$('[data-route]').forEach(b=>{if(b.dataset.route===route)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
-  $('.skip').href=route==='explore'?'#results':'#workspace';
-  $('.skip').textContent=route==='explore'?'Skip to opportunities':'Skip to content';
-  $('#hero').hidden=$('#results').hidden=route!=='explore';
-  $('#workspace').hidden=route==='explore';
-  if(route==='explore')render();
-  else if(route==='deadlines')renderDeadlines();
+  $('.skip').href=isDirectory()?'#results':'#workspace';
+  $('.skip').textContent=isPeople()?'Skip to professors':route==='explore'?'Skip to opportunities':'Skip to content';
+  $('#hero').hidden=$('#results').hidden=!isDirectory();
+  $('#workspace').hidden=isDirectory();
+  if(isDirectory()){
+    $('#hero-title').innerHTML=isPeople()?'Find a <em>supervisor.</em>':heroDefault[0];
+    $('.hero p').textContent=isPeople()?'Find labs that welcome inquiries or have recruited before. Confirm funding for your intended term.':heroDefault[1];
+    $('#hero').classList.toggle('people',isPeople());
+    $('#sidebar').setAttribute('aria-label',isPeople()?'Professor filters':'Opportunity filters');
+    drawer.setAttribute('aria-label',isPeople()?'Filter professors':'Filter opportunities');
+    buildQuick();
+    makeFacets();
+    render();
+  }else if(route==='deadlines')renderDeadlines();
   else renderSaved();
-  document.title=(route==='deadlines'?'Deadlines':route==='saved'?'Saved opportunities':'Funded PhD and master’s opportunities')+' | LabScout';
+  document.title=(isPeople()?'Professors':route==='deadlines'?'Deadlines':route==='saved'?'Saved':'Funded PhD and master’s opportunities')+' | LabScout';
   if(entry)openDetails(entry,false);
 }
 function storedRows() {
-  return savedIDs().map(id=>rows.find(x=>x.id===id)||{id,title:saved[id].title||'Archived opportunity',university:saved[id].university,source:saved[id].source,events:[],active:false,archived:true});
+  return savedIDs().map(id=>allRecords.get(id)||{id,title:saved[id].title||'Archived opportunity',university:saved[id].university,source:saved[id].source,events:[],active:false,archived:true});
 }
 function renderSaved() {
   const items=storedRows();
-  const header='<div class="page-head"><div><h1>Saved opportunities</h1><p>Track your applications in this browser. Export a copy before switching devices.</p></div>'+
+  const header='<div class="page-head"><div><h1>Saved</h1><p>Track professors and applications in this browser. Export a copy before switching devices.</p></div>'+
     (items.length?'<button class="control" data-action="csv">'+icon('download',17)+' Export CSV</button>':'')+'</div>';
   const contents=items.length?'<div class="saved-rows">'+items.map(x=>'<article class="tracker">'+monogram(x.university||'Lab')+'<div><h3>'+(x.archived?esc(x.title):titleLink(x))+'</h3><p>'+esc(x.university)+'</p><span class="deadline">'+icon('clock',16)+(x.archived?'Archived by LabScout':dateLabel(x))+'</span></div><label class="control select-box"><span class="sr">Application status for '+esc(x.title)+'</span><select data-stage="'+esc(x.id)+'">'+statuses.map(v=>'<option '+(v===saved[x.id].stage?'selected':'')+'>'+v+'</option>').join('')+'</select>'+icon('down',17)+'</label>'+saveBtn(x)+'</article>').join('')+'</div>':empty('Your saved list is empty','Use the bookmark on a listing to save it here and track your progress.','explore','Explore opportunities');
   $('#workspace').innerHTML=header+contents;
 }
 function eventRows(){
-  return rows.filter(x=>x.active&&(!onlySaved||saved[x.id])).flatMap(x=>x.events.map(t=>({...t,x}))).sort((a,b)=>a.date.localeCompare(b.date)||a.x.title.localeCompare(b.x.title));
+  return positions.filter(x=>x.active&&(!onlySaved||saved[x.id])).flatMap(x=>x.events.map(t=>({...t,x}))).sort((a,b)=>a.date.localeCompare(b.date)||a.x.title.localeCompare(b.x.title));
 }
 function renderDeadlines() {
   const dates=eventRows();
@@ -237,32 +274,55 @@ function closeModal() {
 function sourceLink(href,txt,cls='link-btn') {
   return '<a href="'+esc(href)+'" class="'+cls+'" target="_blank" rel="noopener noreferrer">'+esc(txt)+'</a>';
 }
+function profileDetails(x) {
+  const head='<div class="detail-head">'+monogram(x.university)+'<div><strong>'+esc(x.university)+'</strong><span>'+flag(x.country)+esc(x.city)+', '+esc(x.country)+'</span></div></div>';
+  const prior=x.prior.map(t=>'<li>'+sourceLink(t.source,t.title)+(t.date?' · Deadline passed '+fmt(t.date):' · Closed')+
+    (t.post?' · '+sourceLink(t.post,'Previous LinkedIn post'):'')+'</li>').join('');
+  const active=x.current.map(t=>'<li><a class="link-btn" href="'+esc(directoryURL('explore',t.id).href)+'">'+esc(t.title)+'</a></li>').join('');
+  const historical=x.method==='Past recruitment';
+  const caution=historical?'This profile records past recruitment. No new place or funding has been confirmed.':
+    'Confirm whether the professor has space and funding for your intended term.';
+  showModal(head+'<h2 id="modal-title">'+esc(x.professor)+'</h2>'+badges(x)+'<h3>'+esc(x.lab)+'</h3><p>'+esc(x.description)+'</p>'+
+    (x.past||prior?'<div class="past-note"><h3>Previous recruitment</h3>'+(x.past?'<p>'+esc(x.past)+'</p>':'')+(prior?'<ul>'+prior+'</ul>':'')+'</div>':'')+
+    (active?'<h3>Current funded listings</h3><ul class="direct-links">'+active+'</ul>':'')+
+    '<h3>'+(historical?'How to check for updates':x.method==='Program first'?'How to apply':x.method==='Check first'?'Check availability':'How to get in touch')+'</h3>'+
+    '<p>'+esc(x.contact)+'</p>'+(x.email?'<a class="contact-email" href="mailto:'+esc(x.email)+'">'+esc(x.email)+'</a>':'')+
+    '<h3>Funding</h3><p>'+esc(x.fundingNote&&!x.needsReview?x.fundingNote:caution)+'</p>'+
+    '<div class="sources"><span>Source checked '+fmt(x.checked)+'</span>'+x.extra.map(a=>sourceLink(a.url,a.label)).join('')+'</div>'+
+    '<div class="detail-actions">'+sourceLink(x.source,x.derived?'View previous notice':x.sourceType==='Lab'?'Visit lab website':x.sourceType==='LinkedIn'?'Read LinkedIn post':x.sourceType==='University'?'Visit university page':'Visit faculty page','primary')+
+    saveBtn(x,true)+'<button class="control copy-btn" data-action="share">'+icon('link',18)+' Copy link</button></div>');
+}
 function openDetails(id,push=true) {
-  const x=rows.find(v=>v.id===id);
+  const x=allRecords.get(id);
   if(push) {
     restoreFocus=document.activeElement;
     history.pushState({detail:true},'',directoryURL(route,id));
   }
   entry=id;
   if(!x){showModal('<h2 id="modal-title">Listing unavailable</h2><p>This opening may have closed or been removed since the link was shared.</p><button class="primary" data-action="close">Return to directory</button>');return}
+  if(x.isProfile){profileDetails(x);return}
+  const profile=people.find(p=>D.personKey(x)===D.personKey(p));
+  if(x.expired&&profile){entry=profile.id;profileDetails(profile);return}
+  const cross=profile?'<p class="prof-link"><a class="link-btn" href="'+esc(directoryURL('professors',profile.id).href)+'">See '+esc(profile.professor)+'’s supervision profile</a></p>':'';
   const dated=x.dates.map(t=>'<li><span>'+esc(t.label)+(t.kind==='priority'&&!/priority/i.test(t.label)?' (priority)':'')+'</span><time datetime="'+t.date+'">'+fmt(t.date)+(t.date<x.today?' · Passed':'')+'</time></li>').join('');
   const urgency=x.expired?'This deadline has passed.':x.stale?'This listing needs a fresh source check.':'';
   showModal('<div class="detail-head">'+monogram(x.university)+'<div><strong>'+esc(x.university)+'</strong><span>'+flag(x.country)+esc(x.city)+', '+esc(x.country)+'</span></div></div><h2 id="modal-title">'+esc(x.title)+'</h2>'+badges(x)+
     (urgency?'<p class="warning">'+urgency+' Confirm availability with the lab.</p>':'')+
     '<p>'+esc(x.description)+'</p><div class="detail-meta"><span>'+icon('user',18)+esc(x.professor)+'</span><span>'+icon('book',18)+esc(x.lab)+'</span><span>'+icon('school',18)+esc(x.degrees.join(' / '))+'</span><span>'+icon('calendar',18)+esc(x.start)+'</span></div>'+
     '<h3>Funding'+(x.amount?' · '+esc(x.amount):'')+'</h3><p>'+esc(x.funding)+'</p><h3>Who can apply</h3><p>'+esc(x.eligibility)+' '+esc(x.international==='Unspecified'?'The call does not confirm international eligibility.':x.international==='International welcome'?'International applicants may apply.':'')+'</p>'+
-    '<h3>How to apply</h3><p>'+esc(x.apply)+'</p><div class="dates">'+(dated?'<ul>'+dated+'</ul>':'')+(x.untilFilled?'<p>Applications are reviewed until the position is filled. Apply early.</p>':!dated?'<p>No closing date is listed. Confirm the program deadline with the university.</p>':'')+
+    cross+'<h3>How to apply</h3><p>'+esc(x.apply)+'</p><div class="dates">'+(dated?'<ul>'+dated+'</ul>':'')+(x.untilFilled?'<p>Applications are reviewed until the position is filled. Apply early.</p>':!dated?'<p>No closing date is listed. Confirm the program deadline with the university.</p>':'')+
     (x.events.length&&x.active?'<button class="link-btn" data-action="ical">'+icon('calendar',16)+' Add to calendar</button>':'')+'</div>'+
     '<div class="sources"><span>'+esc(x.sourceType)+' source · Checked '+fmt(x.checked)+'</span>'+x.extra.map(a=>sourceLink(a.url,a.label)).join('')+'</div><div class="detail-actions">'+sourceLink(x.source,x.sourceType==='LinkedIn'?'View LinkedIn post':'View original listing','primary')+saveBtn(x,true)+'<button class="control copy-btn" data-action="share">'+icon('link',18)+' Copy link</button></div>');
 }
 function about() {
   closeMenu();
   showModal('<h2 id="modal-title">How LabScout works</h2><p>LabScout collects research opportunities from professors recruiting graduate students in the USA, Canada and Australia. It is independent of the universities listed.</p>'+
+  '<h3>Finding a supervisor</h3><p>The professor directory includes standing invitations and past calls. “Email welcome” means the lab explicitly invites inquiries. “Program first” means to follow the university application route. “Check first” means capacity or timing needs confirmation. A past call records previous recruitment only. Never assume the same funding is still available.</p>'+
   '<h3>Where listings come from</h3><p>Daily searches cover public LinkedIn posts, university pages and faculty or lab websites. Posts behind a sign-in screen may be missed. We look for a named supervisor, a research degree and a stated source of funding. Each listing links to the original call.</p>'+
   '<h3>Reading the funding terms</h3><p>“Fully funded” means the call uses that description or explicitly includes both a stipend and tuition coverage. A stipend alone may leave fees to pay. Conditional support depends on a further decision. Ask for the terms in your offer letter.</p>'+
   '<p>The GRA filter finds graduate research assistantships. Some labs offer a choice of research or teaching appointments. Check each listing for the funding terms and ask which appointment you would receive.</p>'+
   '<h3>Finding an opening</h3><p>Select several options within a filter to include any of them. Different filters work together. “Master’s” includes thesis degrees such as MSc, MASc and MPhil. The eligibility filter reflects what the announcement states.</p>'+
-  '<h3>Dates and applications</h3><p>“Newest first” uses the date added to LabScout. Priority dates are for early review or funding. After a final cutoff, a call leaves Explore. Listings also leave Explore after 45 days without a source check. Labs may fill places earlier.</p>'+
+  '<h3>Dates and applications</h3><p>“Newest first” uses the date added to LabScout. Priority dates are for early review or funding. After the last application deadline, a call leaves Explore. Look under Professors to find the supervisor and past calls. Listings also leave Explore after 45 days without a source check. Labs may fill places earlier.</p>'+
   '<p>Open the original listing to confirm requirements before applying. LabScout never collects application documents. Saved positions and their statuses stay in this browser. Calendar exports are snapshots.</p>'+
   '<div class="sources">Last directory search · '+fmt(data.lastSearch)+'</div>');
 }
@@ -270,13 +330,13 @@ function persistSaved(){
   const ok=putLocal('saved',saved);updateSaveNumber();return ok;
 }
 function toggleSave(id) {
-  const x=rows.find(r=>r.id===id);
+  const x=allRecords.get(id);
   if(saved[id])delete saved[id];
   else if(x)saved[id]={stage:statuses[0],title:x.title,university:x.university,source:x.source};
   const ok=persistSaved();
   $$('[data-save]').filter(b=>b.dataset.save===id).forEach(b=>{
     if(!x)return;
-    const set=!!saved[id],label=set?'Remove from saved':'Save opportunity';
+    const set=!!saved[id],label=set?'Remove from saved':x.isProfile?'Save professor':'Save opportunity';
     b.setAttribute('aria-pressed',String(set));b.title=label;b.setAttribute('aria-label',label+' '+x.title);
     if(b.classList.contains('control'))b.innerHTML=icon('bookmark',21)+(set?'Saved':'Save');
   });
@@ -294,7 +354,7 @@ function downloadFile(text,filename,mime) {
 }
 function exportCSV() {
   const cell=v=>{let s=String(v??'');if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};
-  const lines=[['Opportunity','University','Country','Professor','Status','Degree','Funding','Upcoming dates','Source'],...storedRows().map(x=>[x.title,x.university,x.country,x.professor,saved[x.id].stage,x.degrees?.join(' / '),x.funding,x.events.map(t=>t.label+' '+t.date).join(' | '),x.source])];
+  const lines=[['Opportunity or professor','University','Country','Professor','Status','Degree','Funding','Upcoming dates','Source','Contact method','Email'],...storedRows().map(x=>[x.title,x.university,x.country,x.professor,saved[x.id].stage,x.degrees?.join(' / '),x.active?x.funding:dateLabel(x),x.active?x.events.map(t=>t.label+' '+t.date).join(' | '):'',x.source,x.method,x.email])];
   downloadFile('\ufeff'+lines.map(l=>l.map(cell).join(',')).join('\r\n'),'labscout-saved.csv','text/csv;charset=utf-8');
 }
 function calendar(events) {
@@ -324,7 +384,7 @@ function reveal(){
   if(top>100||top<0)$('#results').scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 }
 function syncFilterPanel(){
-  $('#query').placeholder=matchMedia('(max-width:365px)').matches?'Search topics':matchMedia('(max-width:490px)').matches?'Topic, professor, university':'Search by topic, professor, or university';
+  $('#query').placeholder=matchMedia('(max-width:385px)').matches?'Search topics':matchMedia('(max-width:590px)').matches?'Topic, name or school':'Search by topic, professor, or university';
   const small=matchMedia('(max-width: 860px)').matches;
   if(!small&&drawer.open) drawer.close();
   const holder=$(small?'#mobile-filters':'#sidebar');
@@ -346,7 +406,7 @@ document.addEventListener('click',e=>{
     b.setAttribute('aria-expanded',String(open));return;
   }
   if(!ready)return;
-  if(p.route){e.preventDefault();navigate(p.route,p.route==='explore'&&route==='explore');return}
+  if(p.route){e.preventDefault();navigate(p.route,p.route===route&&isDirectory());return}
   if(p.open){e.preventDefault();openDetails(p.open);return}
   if(p.save){toggleSave(p.save);return}
   if(p.view){view=p.view;putLocal('view',view);render();return}
@@ -368,7 +428,7 @@ document.addEventListener('click',e=>{
     case 'explore': navigate('explore',true);break;
     case 'about': about();break;
     case 'close': closeModal();break;
-    case 'share': {const url=new URL(location.pathname,location.href);url.searchParams.set('opening',entry);copy(url.href);break}
+    case 'share': {const url=new URL(location.pathname,location.href);const item=allRecords.get(entry);if(item?.isProfile)url.searchParams.set('page','professors');url.searchParams.set(item?.isProfile?'profile':'opening',entry);copy(url.href);break}
     case 'share-search': copy(directoryURL().href);break;
     case 'more': showRows();break;
     case 'filters': syncFilterPanel();drawer.showModal();break;
@@ -394,7 +454,7 @@ document.addEventListener('change',e=>{
     toast(persistSaved()?'Application status updated':'Status kept for this tab only');
   }
 });
-$('#query').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{if(ready&&route==='explore'&&!entry)changed()},130)});
+$('#query').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{if(ready&&isDirectory()&&!entry)changed()},130)});
 $('#search').addEventListener('submit',e=>{e.preventDefault();if(!ready)return;clearTimeout(searchTimer);changed();reveal()});
 modal.addEventListener('cancel',e=>{e.preventDefault();closeModal()});
 [modal,drawer].forEach(el=>el.addEventListener('click',e=>{
@@ -407,17 +467,23 @@ window.addEventListener('popstate',()=>{if(modal.open){entry=null;closeModal()}i
 window.addEventListener('storage',e=>{if(e.key==='labscout:saved'){saved=readLocal('saved',{});renderRoute()}});
 function populate(incoming) {
   data=incoming;
-  rows=data.openings.map(x=>D.enrich(x));
+  positions=data.openings.map(x=>D.enrich(x));
+  people=D.profiles(data);
+  allRecords=new Map([...positions,...people].map(x=>[x.id,x]));
   const today=D.dateIn('America/Chicago'),last=data.lastSearch;
   $('#updated').innerHTML='<i></i>'+(last===today?'Updated today':'Checked '+fmt(last,{month:'short',day:'numeric'}));
   $('#updated').title='Last directory search: '+fmt(last);
   $('#updated').classList.toggle('past',Date.parse(today)-Date.parse(last)>D.day*2);
   $('#footer-status').textContent='Last search '+fmt(last)+' · Check deadlines with each university.';
-  const quickFilters=[['source','LinkedIn','LinkedIn posts'],['funding','GRA','GRA · Graduate research assistantships']];
+  getParams();syncFilterPanel();ready=true;renderRoute();
+}
+function buildQuick() {
+  const quickFilters=isPeople()?[['method','Email welcome','Professors who welcome email'],['history','Past calls','Past calls'],['source','LinkedIn','Profiles with LinkedIn posts']]:[['source','LinkedIn','LinkedIn posts'],['funding','GRA','GRA · Graduate research assistantships']];
   $('#quick').innerHTML='<span>Try</span>'+quickFilters.filter(([k,v])=>rows.some(x=>x.active&&x.options[k].includes(v)))
     .map(([k,v,title])=>'<button type="button" data-facet="'+k+'" data-value="'+v+'" title="'+title+'" aria-label="'+title+'">'+v+'</button>').join('')+
-    ['Machine learning','Ecology'].filter(q=>rows.some(x=>x.active&&D.matches(x,{q}))).map(q=>'<button type="button" data-suggest="'+q+'">'+q+'</button>').join('');
-  getParams();makeFacets();syncFilterPanel();ready=true;renderRoute();
+    (isPeople()?'':'<button type="button" data-route="professors">Professors</button>')+
+    (isPeople()?[]:['Machine learning']).filter(q=>rows.some(x=>x.active&&D.matches(x,{q}))).map(q=>'<button type="button" data-suggest="'+q+'">'+q+'</button>').join('');
+
 }
 async function fetchData(href) {
   const r=await fetch(href,{cache:'no-cache',credentials:'omit',signal:AbortSignal.timeout(12000)});

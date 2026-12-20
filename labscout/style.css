@@ -390,3 +390,24 @@ dialog::backdrop{background:rgb(14 32 61 / 43%)}
 @media(max-width:350px){.layout{display:none}.sort select{max-width:none}.sort{margin-left:auto}}
 @media(max-width:495px){.card-end .badges{align-items:stretch}.hero h1{letter-spacing:-.047em}}
 @media(min-width:1700px){.engraving{width:1120px;background-position:100% 0;background-size:100% 100%}}
+
+/* Faculty contacts and previous recruitment */
+.contact-email{display:inline-block;max-width:100%;margin:9px 0 0;font-weight:600;color:#195bb7;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:3px}
+.past-note{background:#f4f7fb;border-radius:12px;padding:16px 18px;margin:20px 0 10px}
+.past-note h3:first-child{margin-top:0}
+.past-note ul,.direct-links{padding-left:20px;margin:9px 0 0;line-height:1.6;font-size:.94rem;color:#52627a}
+.past-note li+li,.direct-links li+li{margin-top:7px}
+.past-note a,.direct-links a,.prof-link a,.sources a{white-space:normal;text-align:left;overflow-wrap:anywhere}
+.prof-link{margin-top:15px}
+.profile-card .meta span{min-width:0;overflow-wrap:anywhere}
+.profile-card .meta svg{flex-shrink:0}
+.profile-card .badges{max-width:100%}
+.profile-card .badge{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:700px){
+  .people .quick button:last-child{display:inline-block}
+  .profile-card .meta,.profile-card .card-end{grid-column:1/-1}
+  .people .quick{flex-wrap:wrap}
+}
+@media(max-width:380px){
+  .people .quick button:last-child{display:none}
+}
