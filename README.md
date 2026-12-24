@@ -1,6 +1,6 @@
 # Sazzad Yousuf Sourab's portfolio
 
-A static academic homepage for Mohammed Sazzad Yousuf Sourab, Graduate Research Assistant at Lamar University. A profile column holds the portrait, affiliation, and contact links. The main column holds the biography, news, research, publications, experience, teaching, software, and honors.
+A static academic homepage for Mohammed Sazzad Yousuf Sourab, Graduate Research Assistant at Lamar University. A profile column holds the portrait, affiliation, and contact links. The main column holds the biography, news, research, publications, experience, teaching, talks and visits, software, and honors.
 
 The site uses HTML, CSS, and a small JavaScript file. There is no installation or build step. The portrait, styling, and CV are included locally.
 
@@ -37,6 +37,7 @@ Then visit `http://localhost:8000`.
 | Research descriptions | The research section in `index.html` |
 | Publications | The publications section in `index.html`. Add a new entry at the top of its group and give it the next label (J2, C6, P3) |
 | LinkedIn post links and teaching experience | The teaching and experience sections in `index.html` |
+| Talks, seminars, and industrial visits | The talks and visits section in `index.html`. Copy a row, change its date, title, link, and detail, and keep the newest at the top of its list |
 | Colors and fonts | The `:root` variables at the top of `styles.css` |
 | Portrait | Replace `assets/portrait.jpg` and update its alt text if needed |
 | CV | Replace `assets/Resume_Mohammed_Sazzad_Yousuf_Sourab.pdf` using the same filename |
@@ -47,7 +48,7 @@ The page's content is present in the HTML. It does not depend on a JavaScript fe
 ## Content notes
 
 - The M.S. completion date is **May 2027**, following the CV supplied for this website. The date appears in the education section.
-- The IEEE QCE26 paper is labeled **published** and links to its DOI. The two IEEE CSDE papers are listed as conference papers. The TACCSTER poster is labeled **presented** and links to its DOI. SC26 is labeled **poster accepted**. Update these labels as their status changes.
+- The IEEE QCE26 paper is labeled **published** and links to its DOI. The two IEEE CSDE papers are listed as conference papers. The TACCSTER poster is labeled **presented** and links to its DOI. The SC26 poster is listed as presented in Chicago and links to the conference post. Update these labels as their status changes.
 - The downloadable CV is the version updated on 11 November 2026. Updating the webpage does not update the PDF automatically.
 - Source links and attribution are recorded in `SOURCES.md`.
 - The contact link opens the visitor's email application. There is no contact form, account system, or analytics service.

@@ -1,6 +1,6 @@
 # Portfolio sources
 
-Content assembled on 15 September 2026 and updated on 11 November 2026 from the revised CV. Current education and employment dates follow the CV supplied for this project. Publication titles and author lists follow that CV. Ongoing project descriptions also use the owner's research and teaching updates shared while preparing this portfolio.
+Content assembled on 15 September 2026 and updated on 11 November 2026 from the revised CV. Talks, visits, training, and the SC26 presentation were added on 23 December 2026 from the owner’s LinkedIn posts. Current education and employment dates follow the CV supplied for this project. Publication titles and author lists follow that CV. Ongoing project descriptions also use the owner's research and teaching updates shared while preparing this portfolio.
 
 ## CV
 
@@ -20,7 +20,13 @@ LinkedIn's full profile was not directly accessible. Public search excerpts and 
 - [Digital literacy instructor training with CAB at DIU](https://www.linkedin.com/posts/mohammed-sazzad-yousuf-sourab-997622135_successfully-completed-the-training-as-an-activity-7085125933661097984-FOSW)
 - [Student visit to Grameenphone Academy](https://www.linkedin.com/posts/mohammed-sazzad-yousuf-sourab-997622135_had-a-great-visit-at-grameenphone-academy-activity-7087423008188858368-f7iQ)
 
-These posts inform the teaching section. No likes, follower counts, or relative post ages are displayed.
+- [Four-day teacher training at DIU, January 2023](https://www.linkedin.com/feed/update/urn:li:activity:7017462918715768832/)
+- [Invited speaker at ETE Infixon 2023, CUET, November 2023](https://www.linkedin.com/feed/update/urn:li:activity:7132628519276224512/)
+- [Speaker at the seminar “Navigating the Research Landscape”, February 2024](https://www.linkedin.com/feed/update/urn:li:activity:7163944637181747200/)
+- [Industrial visit to Wolast Technologies, 4 July 2024](https://www.linkedin.com/feed/update/urn:li:activity:7214671167566008320/)
+- [SC26 attendance and poster, Chicago, November 2026](https://www.linkedin.com/feed/update/urn:li:activity:7529655595105304576/)
+
+These posts inform the news, teaching, talks and visits, and poster entries. LinkedIn pages could not be opened while editing. Titles and dates come from the opening lines of each post as quoted in LinkedIn’s own notifications to the owner. CUET’s Department of Electronics and Telecommunication Engineering organized ETE Infixon 2023, as reported by [New Age](https://www.newagebd.net/article/218476/ete-infixon-prog-held-at-cuet). No likes, follower counts, or relative post ages are displayed.
 
 ## Research and project links
 
@@ -33,7 +39,7 @@ These posts inform the teaching section. No likes, follower counts, or relative 
 - [QCE paper](https://doi.org/10.1109/QCE68830.2026.10127), DOI supplied by the owner. Title and author order follow the owner's Google Scholar profile.
 - [TACCSTER 2026 poster](https://doi.org/10.26153/tsw/65039), DOI supplied by the owner.
 
-The two IEEE CSDE papers and the SC26 poster rely on the owner's CV and Google Scholar profile. No public URL was invented for these items.
+The two IEEE CSDE papers and the SC26 poster title rely on the owner's CV and Google Scholar profile. No public URL was invented for these items.
 
 ## Portrait
 
