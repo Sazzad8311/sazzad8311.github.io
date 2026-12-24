@@ -48,7 +48,7 @@ The page's content is present in the HTML. It does not depend on a JavaScript fe
 ## Content notes
 
 - The M.S. completion date is **May 2027**, following the CV supplied for this website. The date appears in the education section.
-- The IEEE QCE26 paper is labeled **published** and links to its DOI. The two IEEE CSDE papers are listed as conference papers. The TACCSTER poster is labeled **presented** and links to its DOI. The SC26 poster is listed as presented in Chicago and links to the conference post. Update these labels as their status changes.
+- The IEEE QCE26 paper is labeled **published** and links to its DOI. The two IEEE CSDE papers are listed as conference papers. The TACCSTER poster is labeled **presented** and links to its DOI. The SC26 poster is listed as presented in Chicago and links to its page in the SC26 program. Update these labels as their status changes.
 - The downloadable CV is the version updated on 11 November 2026. Updating the webpage does not update the PDF automatically.
 - Source links and attribution are recorded in `SOURCES.md`.
 - The contact link opens the visitor's email application. There is no contact form, account system, or analytics service.
