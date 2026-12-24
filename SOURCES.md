@@ -38,8 +38,9 @@ These posts inform the news, teaching, talks and visits, and poster entries. Lin
 
 - [QCE paper](https://doi.org/10.1109/QCE68830.2026.10127), DOI supplied by the owner. Title and author order follow the owner's Google Scholar profile.
 - [TACCSTER 2026 poster](https://doi.org/10.26153/tsw/65039), DOI supplied by the owner.
+- [SC26 poster](https://sc26.conference-program.com/presentation/?id=rpost260&sess=sess313), title and authors as listed in the SC26 program, checked on 23 December 2026.
 
-The two IEEE CSDE papers and the SC26 poster title rely on the owner's CV and Google Scholar profile. No public URL was invented for these items.
+The two IEEE CSDE papers rely on the owner's CV and Google Scholar profile. No public URL was invented for these items.
 
 ## Portrait
 
