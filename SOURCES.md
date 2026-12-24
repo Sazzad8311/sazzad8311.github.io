@@ -4,7 +4,7 @@ Content assembled on 15 September 2026 and updated on 11 November 2026 from the 
 
 ## CV
 
-`assets/Resume_Mohammed_Sazzad_Yousuf_Sourab.pdf` is the CV as revised on 11 November 2026. It is the source for the M.S. program and May 2027 completion date, B.Sc. degree and GPA, employment dates, publications, poster titles, memberships, and selected awards.
+`assets/Resume_Mohammed_Sazzad_Yousuf_Sourab.pdf` is the CV as revised on 11 November 2026. It is the source for the M.S. program and May 2027 completion date, B.Sc. degree and GPA, employment dates, publications, poster titles, memberships, and selected awards. The owner supplied the IEEE Young Professionals membership on 23 December 2026.
 
 ## Professional profiles
 
